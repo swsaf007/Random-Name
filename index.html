@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#5b4b8a">
+<title>สุ่มชื่อ น้ำ ไฟ ไม้</title>
+<meta name="claude:search" content="หน้าเว็บสุ่มชื่อภาษาไทย เลือกประเภทรวม น้ำ ไฟ หรือไม้ แล้วกดสุ่ม เพิ่มหรือลบชื่อเองได้ random name picker">
+<style>
+:root{color-scheme:light;--bg:#eef1f4;--card:#fff;--ink:#182230;--mute:#5c6878;--line:#cfd6df;--c:#5b4b8a;--on:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#131922;--card:#1d2531;--ink:#eef2f7;--mute:#a3afc0;--line:#354153}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#131922;--card:#1d2531;--ink:#eef2f7;--mute:#a3afc0;--line:#354153}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:300 16px/1.5 Mitr,system-ui,sans-serif}
+body[data-t="water"]{--c:#1668a8}
+body[data-t="fire"]{--c:#c0391b}
+body[data-t="wood"]{--c:#2f7540}
+main{max-width:440px;margin:auto;padding:20px 16px}
+h1{font-weight:500;font-size:1.4rem;margin:0 0 12px}
+button,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tabs button[aria-pressed="true"],.main{background:var(--c);border-color:var(--c);color:var(--on);font-weight:500}
+#out{min-height:150px;display:grid;place-items:center;text-align:center;font-size:2.6rem;font-weight:500;color:var(--ink);border-bottom:4px solid var(--c);margin:12px 0;overflow-wrap:anywhere}
+.main{width:100%;font-size:1.2rem;padding:14px}
+h2{font-size:1rem;font-weight:500;margin:28px 0 8px}
+.add{display:flex;gap:6px}
+.add input{flex:1;min-width:0}
+ul{list-style:none;padding:0}
+li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+li button{padding:4px 10px}
+#note,#msg{color:var(--mute);min-height:1.5em;margin:6px 0 0}
+</style>
+</head>
+<body data-t="all">
+<main>
+<h1>สุ่มชื่อ</h1>
+<div class="tabs" id="tabs"></div>
+<div id="out" aria-live="polite">กดสุ่มได้เลย</div>
+<button class="main" id="roll">สุ่มชื่อ</button>
+<h2 id="head"></h2>
+<div class="add">
+<select id="type" aria-label="ประเภทของชื่อใหม่"><option value="water">น้ำ</option><option value="fire">ไฟ</option><option value="wood">ไม้</option></select>
+<input id="name" placeholder="พิมพ์ชื่อใหม่" aria-label="ชื่อใหม่">
+<button id="add">เพิ่ม</button>
+</div>
+<p id="msg" aria-live="polite"></p>
+<p id="note" aria-live="polite"></p>
+<p><button id="backup">สำรองรายชื่อ</button></p>
+<p><label for="file">เรียกคืนจากไฟล์สำรอง (แทนที่รายชื่อปัจจุบัน)</label><br><input type="file" id="file" accept=".json,application/json"></p>
+<ul id="list"></ul>
+</main>
+<script>
+const LABEL={all:'รวม',water:'น้ำ',fire:'ไฟ',wood:'ไม้'},KEY='names-v1';
+let data={water:['วารี','ชลธี','สายธาร','นที'],fire:['อัคคี','เพลิง','ประกาย','สุริยา'],wood:['พฤกษา','พนา','ใบบุญ','ต้นกล้า']};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&['water','fire','wood'].every(k=>Array.isArray(s[k])))data=s}catch(e){}
+let cur='all',last='';
+const $=id=>document.getElementById(id);
+const items=()=>(cur==='all'?['water','fire','wood']:[cur]).flatMap(t=>data[t].map((n,i)=>({t,n,i})));
+const ready=true;
+const note=t=>{$('note').textContent=t};
+const save=()=>{
+  try{localStorage.setItem(KEY,JSON.stringify(data));note('บันทึกในเครื่องแล้ว')}
+  catch(e){note('เครื่องนี้บันทึกอัตโนมัติไม่ได้ กด "สำรองรายชื่อ" ก่อนปิด')}
+};
+function render(){
+  document.body.dataset.t=cur;
+  $('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===cur));
+  $('type').hidden=cur!=='all';
+  const all=items();
+  $('head').textContent=`รายชื่อ${LABEL[cur]} (${all.length})`;
+  $('list').replaceChildren(...all.map(x=>{
+    const li=document.createElement('li'),s=document.createElement('span'),b=document.createElement('button');
+    s.textContent=cur==='all'?`${x.n} (${LABEL[x.t]})`:x.n;
+    b.textContent='ลบ';b.setAttribute('aria-label','ลบ '+x.n);
+    b.disabled=!ready;b.onclick=()=>{data[x.t].splice(x.i,1);$('msg').textContent='';save();render()};
+    li.append(s,b);return li}));
+  $('add').disabled=!ready;
+}
+for(const k in LABEL){
+  const b=document.createElement('button');b.textContent=LABEL[k];b.dataset.k=k;
+  b.onclick=()=>{cur=k;last='';$('out').textContent='กดสุ่มได้เลย';$('msg').textContent='';render()};
+  $('tabs').append(b);
+}
+$('roll').onclick=()=>{
+  let p=items().map(x=>x.n);
+  if(!p.length){$('out').textContent='ยังไม่มีชื่อ';return}
+  const q=p.filter(n=>n!==last);if(q.length)p=q;
+  last=p[Math.floor(Math.random()*p.length)];$('out').textContent=last;
+};
+function add(){
+  const n=$('name').value.trim(),t=cur==='all'?$('type').value:cur;
+  if(!n||!ready)return;
+  if(data[t].includes(n)){$('msg').textContent='มีชื่อนี้อยู่แล้ว';return}
+  data[t].push(n);$('name').value='';$('msg').textContent=`เพิ่ม ${n} ในประเภท${LABEL[t]}แล้ว`;
+  save();render();
+}
+$('add').onclick=add;
+$('name').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)add()};
+$('backup').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+  a.download='รายชื่อสุ่ม.json';document.body.append(a);a.click();a.remove();
+};
+$('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const d=JSON.parse(await f.text());
+    if(!['water','fire','wood'].every(k=>Array.isArray(d[k])&&d[k].every(n=>typeof n==='string')))throw 0;
+    data={water:d.water,fire:d.fire,wood:d.wood};save();render();note('เรียกคืนรายชื่อแล้ว');
+  }catch(x){note('ไฟล์นี้ใช้ไม่ได้ เลือกไฟล์ที่ได้จากปุ่มสำรองรายชื่อ')}
+  e.target.value='';
+};
+render();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>note('พร้อมใช้แบบไม่มีเน็ตแล้ว'));
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+</script>
+</body>
+</html>
